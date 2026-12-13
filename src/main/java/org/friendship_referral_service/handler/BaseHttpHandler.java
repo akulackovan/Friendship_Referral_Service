@@ -43,13 +43,13 @@ public abstract class BaseHttpHandler implements HttpHandler {
             sendError(exchange, 401, e.getMessage());
         } catch (ForbiddenException e) {
             sendError(exchange, 403, e.getMessage());
-        } catch (EntityNotFoundException e) {
+        } catch (EntityNotFoundException | EndpointNotFoundException e) {
             sendError(exchange, 404, e.getMessage());
         } catch (UserAlreadyExistsException e) {
             sendError(exchange, 409, e.getMessage());
         } catch (JsonProcessingException e) {
             sendError(exchange, 400, "Invalid JSON format");
-        } catch (BadRequestException | IllegalArgumentException | InvalidReferralCodeException | EndpointNotFoundException e) {
+        } catch (BadRequestException | IllegalArgumentException | InvalidReferralCodeException e) {
             sendError(exchange, 400, e.getMessage());
         } catch (Exception e) {
             e.printStackTrace();
