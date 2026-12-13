@@ -1,7 +1,7 @@
 package org.friendship_referral_service.dao;
 
 import org.friendship_referral_service.entity.UserEntity;
-import org.friendship_referral_service.exception.EntityNotFoundException;
+import org.friendship_referral_service.exception.InvalidReferralCodeException;
 import org.friendship_referral_service.exception.UserAlreadyExistsException;
 import org.friendship_referral_service.util.ReferralCodeGenerator;
 import org.jdbi.v3.sqlobject.config.RegisterBeanMapper;
@@ -62,7 +62,7 @@ public interface UserDao {
         UUID invitedBy = null;
         if (inviteCode != null && !inviteCode.isBlank()) {
             UserEntity inviter = findByReferralCode(inviteCode)
-                    .orElseThrow(() -> new EntityNotFoundException("Invalid referral code: " + inviteCode));
+                    .orElseThrow(() -> new InvalidReferralCodeException("Invalid referral code: " + inviteCode));
             invitedBy = inviter.getId();
         }
 

@@ -8,11 +8,14 @@ import java.util.UUID;
 
 import org.friendship_referral_service.dao.UserDao;
 import org.friendship_referral_service.exception.BadRequestException;
+import org.friendship_referral_service.exception.EndpointNotFoundException;
 import org.friendship_referral_service.exception.EntityNotFoundException;
 import org.friendship_referral_service.exception.ForbiddenException;
 import org.friendship_referral_service.exception.UnauthorizedException;
 import org.friendship_referral_service.exception.UserAlreadyExistsException;
+import org.friendship_referral_service.exception.InvalidReferralCodeException;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -30,7 +33,6 @@ public abstract class BaseHttpHandler implements HttpHandler {
             .registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
-
     private final UserDao userDao;
 
     @Override
@@ -45,7 +47,9 @@ public abstract class BaseHttpHandler implements HttpHandler {
             sendError(exchange, 404, e.getMessage());
         } catch (UserAlreadyExistsException e) {
             sendError(exchange, 409, e.getMessage());
-        } catch (BadRequestException | IllegalArgumentException e) {
+        } catch (JsonProcessingException e) {
+            sendError(exchange, 400, "Invalid JSON format");
+        } catch (BadRequestException | IllegalArgumentException | InvalidReferralCodeException | EndpointNotFoundException e) {
             sendError(exchange, 400, e.getMessage());
         } catch (Exception e) {
             e.printStackTrace();
@@ -113,6 +117,5 @@ public abstract class BaseHttpHandler implements HttpHandler {
         }
         return null;
     }
-
 
 }
