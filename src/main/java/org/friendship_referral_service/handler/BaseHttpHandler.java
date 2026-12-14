@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.friendship_referral_service.dao.UserDao;
 import org.friendship_referral_service.exception.BadRequestException;
 import org.friendship_referral_service.exception.EndpointNotFoundException;
+import org.friendship_referral_service.exception.ConflictException;
 import org.friendship_referral_service.exception.EntityNotFoundException;
 import org.friendship_referral_service.exception.ForbiddenException;
 import org.friendship_referral_service.exception.UnauthorizedException;
@@ -45,14 +46,15 @@ public abstract class BaseHttpHandler implements HttpHandler {
             sendError(exchange, 403, e.getMessage());
         } catch (EntityNotFoundException | EndpointNotFoundException e) {
             sendError(exchange, 404, e.getMessage());
-        } catch (UserAlreadyExistsException e) {
+        } catch (ConflictException | UserAlreadyExistsException e) {
             sendError(exchange, 409, e.getMessage());
         } catch (JsonProcessingException e) {
+            log.warn("Invalid JSON: {}", e.getOriginalMessage());
             sendError(exchange, 400, "Invalid JSON format");
         } catch (BadRequestException | IllegalArgumentException | InvalidReferralCodeException e) {
             sendError(exchange, 400, e.getMessage());
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Unhandled error", e);
             sendError(exchange, 500, "Internal server error");
         }
     }
