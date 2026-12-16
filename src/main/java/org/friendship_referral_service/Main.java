@@ -6,12 +6,15 @@ import java.nio.charset.StandardCharsets;
 
 import org.friendship_referral_service.config.DatabaseConfig;
 import org.friendship_referral_service.config.JdbiTransactionRunner;
+import org.friendship_referral_service.config.TransactionRunner;
 import org.friendship_referral_service.dao.FriendRequestDao;
 import org.friendship_referral_service.dao.FriendshipDao;
 import org.friendship_referral_service.dao.UserDao;
+import org.friendship_referral_service.handler.FriendHandler;
 import org.friendship_referral_service.handler.FriendRequestHandler;
 import org.friendship_referral_service.handler.UserHandler;
 import org.friendship_referral_service.service.FriendRequestService;
+import org.friendship_referral_service.service.FriendService;
 import org.friendship_referral_service.service.UserService;
 import org.jdbi.v3.core.Jdbi;
 
@@ -25,12 +28,16 @@ public class Main {
         FriendshipDao friendshipDao = jdbi.onDemand(FriendshipDao.class);
 
         UserService userService = new UserService(userDao);
+        TransactionRunner transactionRunner = new JdbiTransactionRunner(jdbi);
         FriendRequestService friendRequestService = new FriendRequestService(
-                new JdbiTransactionRunner(jdbi), friendRequestDao, friendshipDao, userDao);
+                transactionRunner, friendRequestDao, friendshipDao, userDao);
 
         UserHandler userHandler = new UserHandler(userDao, userService);
         FriendRequestHandler friendRequestHandler =
                 new FriendRequestHandler(userDao, friendRequestService);
+
+        FriendService friendService = new FriendService(friendshipDao, userDao);
+        FriendHandler friendHandler = new FriendHandler(userDao, friendService);
 
         HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
         server.createContext("/register", userHandler);
@@ -38,6 +45,7 @@ public class Main {
         server.createContext("/code", userHandler);
         server.createContext("/referrals", userHandler);
         server.createContext("/friend-requests", friendRequestHandler);
+        server.createContext("/friends", friendHandler);
         server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(10));
 
         server.createContext("/health", exchange -> {

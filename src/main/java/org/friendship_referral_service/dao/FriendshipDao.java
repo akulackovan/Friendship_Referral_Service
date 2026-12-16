@@ -1,6 +1,7 @@
 package org.friendship_referral_service.dao;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.friendship_referral_service.entity.FriendshipEntity;
@@ -29,6 +30,18 @@ public interface FriendshipDao {
             """)
     void insertOneDirection(@Bind("id") UUID id, @Bind("userId") UUID userId,
                             @Bind("friendId") UUID friendId, @Bind("now") Instant now);
+
+    @SqlQuery("""
+            SELECT friend_id FROM friendship WHERE user_id = :userId
+            """)
+    List<UUID> findFriendIdsByUserId(@Bind("userId") UUID userId);
+
+    @SqlUpdate("""
+            DELETE FROM friendship
+            WHERE (user_id = :userId AND friend_id = :friendId)
+               OR (user_id = :friendId AND friend_id = :userId)
+            """)
+    void removeFriendshipBetween(@Bind("userId") UUID userId, @Bind("friendId") UUID friendId);
 
     @Transaction
     default void createBothDirections(UUID userId, UUID friendId) {
