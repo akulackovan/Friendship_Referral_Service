@@ -14,6 +14,8 @@ import org.friendship_referral_service.service.FriendRequestService;
 
 import com.sun.net.httpserver.HttpExchange;
 
+import static org.friendship_referral_service.util.HandlerUtils.parseRequestId;
+
 public class FriendRequestHandler extends BaseHttpHandler {
 
     private static final String BASE_PATH = "/friend-requests";
@@ -93,13 +95,5 @@ public class FriendRequestHandler extends BaseHttpHandler {
         };
 
         sendJson(exchange, 200, FriendRequestResponse.of(friendRequest));
-    }
-
-    private UUID parseRequestId(String rawRequestId) {
-        try {
-            return UUID.fromString(rawRequestId);
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Invalid request id: " + rawRequestId);
-        }
     }
 }

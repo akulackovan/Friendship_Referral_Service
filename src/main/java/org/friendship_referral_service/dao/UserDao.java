@@ -7,6 +7,7 @@ import org.friendship_referral_service.util.ReferralCodeGenerator;
 import org.jdbi.v3.sqlobject.config.RegisterBeanMapper;
 import org.jdbi.v3.sqlobject.customizer.Bind;
 import org.jdbi.v3.sqlobject.customizer.BindBean;
+import org.jdbi.v3.sqlobject.customizer.BindList;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
 import org.jdbi.v3.sqlobject.transaction.Transaction;
@@ -52,6 +53,13 @@ public interface UserDao {
 
     @SqlQuery("SELECT * FROM users WHERE invited_by = :inviterId ORDER BY created_at DESC")
     List<UserEntity> findInvitedBy(@Bind("inviterId") UUID inviterId);
+
+    @SqlQuery("""
+        SELECT * FROM users
+        WHERE id IN (<ids>)
+        ORDER BY login
+        """)
+    List<UserEntity> findAllByIds(@BindList("ids") List<UUID> ids);
 
     @Transaction
     default UserEntity registerInTransaction(String login, String inviteCode) {
