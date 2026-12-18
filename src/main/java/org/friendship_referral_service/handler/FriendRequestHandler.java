@@ -1,8 +1,6 @@
 package org.friendship_referral_service.handler;
 
-import java.io.IOException;
-import java.util.UUID;
-
+import com.sun.net.httpserver.HttpExchange;
 import org.friendship_referral_service.dao.UserDao;
 import org.friendship_referral_service.dto.request.SendFriendRequest;
 import org.friendship_referral_service.dto.response.FriendRequestListResponse;
@@ -12,7 +10,8 @@ import org.friendship_referral_service.exception.BadRequestException;
 import org.friendship_referral_service.exception.EndpointNotFoundException;
 import org.friendship_referral_service.service.FriendRequestService;
 
-import com.sun.net.httpserver.HttpExchange;
+import java.io.IOException;
+import java.util.UUID;
 
 import static org.friendship_referral_service.util.HandlerUtils.parseRequestId;
 

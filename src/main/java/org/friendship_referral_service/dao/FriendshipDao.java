@@ -1,15 +1,15 @@
 package org.friendship_referral_service.dao;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
-
 import org.friendship_referral_service.entity.FriendshipEntity;
 import org.jdbi.v3.sqlobject.config.RegisterBeanMapper;
 import org.jdbi.v3.sqlobject.customizer.Bind;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
 import org.jdbi.v3.sqlobject.transaction.Transaction;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 
 @RegisterBeanMapper(FriendshipEntity.class)
 public interface FriendshipDao {
@@ -25,11 +25,12 @@ public interface FriendshipDao {
 
     @SqlUpdate("""
             INSERT INTO friendship (id, user_id, friend_id, created_at)
-            VALUES (:id, :userId, :friendId, :now)
+            VALUES (:id1, :userId, :friendId, :now), (:id2, :friendId, :userId, :now)
             ON CONFLICT (user_id, friend_id) DO NOTHING
             """)
-    void insertOneDirection(@Bind("id") UUID id, @Bind("userId") UUID userId,
-                            @Bind("friendId") UUID friendId, @Bind("now") Instant now);
+    void insertBothDirections(@Bind("id1") UUID id1, @Bind("id2") UUID id2,
+                              @Bind("userId") UUID userId, @Bind("friendId") UUID friendId,
+                              @Bind("now") Instant now);
 
     @SqlQuery("""
             SELECT friend_id FROM friendship WHERE user_id = :userId
@@ -45,8 +46,6 @@ public interface FriendshipDao {
 
     @Transaction
     default void createBothDirections(UUID userId, UUID friendId) {
-        Instant now = Instant.now();
-        insertOneDirection(UUID.randomUUID(), userId, friendId, now);
-        insertOneDirection(UUID.randomUUID(), friendId, userId, now);
+        insertBothDirections(UUID.randomUUID(), UUID.randomUUID(), userId, friendId, Instant.now());
     }
 }

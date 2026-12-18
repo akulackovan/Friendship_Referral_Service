@@ -1,11 +1,6 @@
 package org.friendship_referral_service;
 
-import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
+import com.sun.net.httpserver.HttpServer;
 import org.friendship_referral_service.config.TransactionRunner;
 import org.friendship_referral_service.dao.FriendRequestDao;
 import org.friendship_referral_service.dao.FriendshipDao;
@@ -17,7 +12,11 @@ import org.friendship_referral_service.service.FriendRequestService;
 import org.friendship_referral_service.service.FriendService;
 import org.friendship_referral_service.service.UserService;
 
-import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class App {
 

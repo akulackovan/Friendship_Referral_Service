@@ -1,14 +1,14 @@
 package org.friendship_referral_service.handler;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
 import java.net.http.HttpResponse;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import com.fasterxml.jackson.databind.JsonNode;
 
 class FriendHandlerDeleteTest extends FriendsApiTestBase {
 
@@ -19,7 +19,7 @@ class FriendHandlerDeleteTest extends FriendsApiTestBase {
         TestUser u6 = registerInvitedUser("user6", u1);
 
         becomeFriends(u1, u6);
-        assertEquals(2, friendshipDao.countRows());
+        assertEquals(2, countFriendshipRows());
         assertEquals(1, getFriends(u1).size());
         assertEquals(1, getFriends(u6).size());
 
@@ -30,7 +30,7 @@ class FriendHandlerDeleteTest extends FriendsApiTestBase {
 
         assertTrue(getFriends(u6).isEmpty());
         assertTrue(getFriends(u1).isEmpty());
-        assertEquals(0, friendshipDao.countRows());
+        assertEquals(0, countFriendshipRows());
 
         JsonNode referrals = expectJson(sendAs(u1.id(), "GET", "/referrals", null), 200);
         assertEquals(1, referrals.get("totalCount").asInt());
@@ -48,7 +48,7 @@ class FriendHandlerDeleteTest extends FriendsApiTestBase {
 
         assertTrue(getFriends(sender).isEmpty());
         assertTrue(getFriends(receiver).isEmpty());
-        assertEquals(0, friendshipDao.countRows());
+        assertEquals(0, countFriendshipRows());
     }
 
     @Test
@@ -117,7 +117,7 @@ class FriendHandlerDeleteTest extends FriendsApiTestBase {
 
         assertTrue(getFriends(u1).isEmpty());
         assertTrue(getFriends(u2).isEmpty());
-        assertEquals(0, friendshipDao.countRows());
+        assertEquals(0, countFriendshipRows());
     }
 
     @Test
@@ -130,7 +130,7 @@ class FriendHandlerDeleteTest extends FriendsApiTestBase {
         assertEquals(401, send("DELETE", "/friends/" + u2.id(), "not-a-uuid", null).statusCode());
         assertEquals(401, send("DELETE", "/friends/" + u2.id(), UUID.randomUUID().toString(), null).statusCode());
 
-        assertEquals(2, friendshipDao.countRows());
+        assertEquals(2, countFriendshipRows());
     }
 
     @Test

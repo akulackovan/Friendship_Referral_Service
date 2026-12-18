@@ -1,30 +1,28 @@
 package org.friendship_referral_service.handler;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.util.Map;
-import java.util.UUID;
-
-import org.friendship_referral_service.dao.UserDao;
-import org.friendship_referral_service.exception.BadRequestException;
-import org.friendship_referral_service.exception.EndpointNotFoundException;
-import org.friendship_referral_service.exception.ConflictException;
-import org.friendship_referral_service.exception.EntityNotFoundException;
-import org.friendship_referral_service.exception.ForbiddenException;
-import org.friendship_referral_service.exception.UnauthorizedException;
-import org.friendship_referral_service.exception.UserAlreadyExistsException;
-import org.friendship_referral_service.exception.InvalidReferralCodeException;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.friendship_referral_service.dao.UserDao;
+import org.friendship_referral_service.exception.BadRequestException;
+import org.friendship_referral_service.exception.ConflictException;
+import org.friendship_referral_service.exception.EndpointNotFoundException;
+import org.friendship_referral_service.exception.EntityNotFoundException;
+import org.friendship_referral_service.exception.ForbiddenException;
+import org.friendship_referral_service.exception.InvalidReferralCodeException;
+import org.friendship_referral_service.exception.UnauthorizedException;
+import org.friendship_referral_service.exception.UserAlreadyExistsException;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -48,9 +46,6 @@ public abstract class BaseHttpHandler implements HttpHandler {
             sendError(exchange, 404, e.getMessage());
         } catch (ConflictException | UserAlreadyExistsException e) {
             sendError(exchange, 409, e.getMessage());
-        } catch (JsonProcessingException e) {
-            log.warn("Invalid JSON: {}", e.getOriginalMessage());
-            sendError(exchange, 400, "Invalid JSON format");
         } catch (BadRequestException | IllegalArgumentException | InvalidReferralCodeException e) {
             sendError(exchange, 400, e.getMessage());
         } catch (Exception e) {
@@ -67,7 +62,12 @@ public abstract class BaseHttpHandler implements HttpHandler {
             if (bytes.length == 0) {
                 throw new BadRequestException("Request body is empty");
             }
-            return MAPPER.readValue(bytes, clazz);
+            try {
+                return MAPPER.readValue(bytes, clazz);
+            } catch (JsonProcessingException e) {
+                log.warn("Invalid JSON: {}", e.getOriginalMessage());
+                throw new BadRequestException("Invalid JSON format");
+            }
         }
     }
 
@@ -86,7 +86,7 @@ public abstract class BaseHttpHandler implements HttpHandler {
     }
 
     private void sendError(HttpExchange exchange, int status, String message) throws IOException {
-        sendJson(exchange, status, Map.of("error", message));
+        sendJson(exchange, status, Map.of("error", message == null ? "Error" : message));
     }
 
     protected UUID requireAuthenticatedUser(HttpExchange exchange) {

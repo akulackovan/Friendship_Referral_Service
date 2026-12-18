@@ -1,22 +1,14 @@
 package org.friendship_referral_service.handler;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import com.fasterxml.jackson.databind.JsonNode;
-import org.friendship_referral_service.App;
-import org.friendship_referral_service.config.TransactionRunner;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class AppTest extends FriendsApiTestBase {
 
@@ -37,9 +29,8 @@ public class AppTest extends FriendsApiTestBase {
         assertEquals(404, send("GET", "/register/extra", null, null).statusCode());
     }
 
-
     @Test
-    @DisplayName("Невалидный JSON и пустое тело возвращают 400 Bad Request,  валидный JSON возвращает 200")
+    @DisplayName("Невалидный JSON и пустое тело возвращают 400 Bad Request, валидный JSON возвращает 200")
     void invalidJson_returns400() throws Exception {
         assertEquals(400, sendRaw("POST", "/register", null, "{\"login\": ").statusCode());
         assertEquals(400, sendRaw("POST", "/register", null, "[1, 2, 3]").statusCode());
@@ -50,11 +41,9 @@ public class AppTest extends FriendsApiTestBase {
         assertEquals("valid_user", json.get("login").asText());
     }
 
-
     @Test
     @DisplayName("Сценарий 13: Повторная отправка открытой заявки возвращает тот же ID. Повторное принятие не создаёт вторую дружбу. После перезапуска коды, заявки и связи сохраняются")
     void restartServer_preservesCodesRequestsAndFriendships() throws Exception {
-
         TestUser u1 = registerUser("user1");
         TestUser u2 = registerInvitedUser("user2", u1);
 
@@ -80,95 +69,40 @@ public class AppTest extends FriendsApiTestBase {
 
         assertEquals(1, getFriends(u1).size());
         assertEquals(1, getFriends(u2).size());
-        assertEquals(2, friendshipDao.countRows());
+        assertEquals(2, countFriendshipRows());
 
         TestUser u3 = registerUser("user3");
         TestUser u4 = registerUser("user4");
         UUID pendingReqId = sendFriendRequest(u3, u4);
 
-
         // Перезапуск
-        tearDown();
-
-        TransactionRunner noOpTx = new TransactionRunner() {
-            @Override
-            public <T> T run(Supplier<T> action) {
-                return action.get();
-            }
-        };
-
-        App restartedApp = new App(0, 4, noOpTx, userDao, friendRequestDao, friendshipDao);
-        restartedApp.start();
-        String restartedBaseUrl = "http://127.0.0.1:" + restartedApp.getPort();
-
-        HttpClient httpClient = HttpClient.newHttpClient();
+        restartApplication();
 
         // Коды сохраняются
+        JsonNode u1Code = expectJson(sendAs(u1.id(), "GET", "/code", null), 200);
+        assertEquals(u1.referralCode(), u1Code.get("referralCode").asText());
 
-        HttpResponse<String> codeResp = httpClient.send(
-                HttpRequest.newBuilder(URI.create(restartedBaseUrl + "/code"))
-                        .header("X-User-Id", u1.id().toString())
-                        .GET().build(),
-                HttpResponse.BodyHandlers.ofString()
-        );
-        assertEquals(200, codeResp.statusCode());
-        assertEquals(u1.referralCode(), MAPPER.readTree(codeResp.body()).get("referralCode").asText());
-
-        codeResp = httpClient.send(
-                HttpRequest.newBuilder(URI.create(restartedBaseUrl + "/code"))
-                        .header("X-User-Id", u2.id().toString())
-                        .GET().build(),
-                HttpResponse.BodyHandlers.ofString()
-        );
-        assertEquals(200, codeResp.statusCode());
-        assertEquals(u2.referralCode(), MAPPER.readTree(codeResp.body()).get("referralCode").asText());
+        JsonNode u2Code = expectJson(sendAs(u2.id(), "GET", "/code", null), 200);
+        assertEquals(u2.referralCode(), u2Code.get("referralCode").asText());
 
         // Связь сохраняется
+        JsonNode u1Referrals = expectJson(sendAs(u1.id(), "GET", "/referrals", null), 200);
+        assertEquals(1, u1Referrals.get("totalCount").asInt());
+        assertEquals(u2.login(), u1Referrals.get("invited").get(0).get("login").asText());
 
-        HttpResponse<String> refResp = httpClient.send(
-                HttpRequest.newBuilder(URI.create(restartedBaseUrl + "/referrals"))
-                        .header("X-User-Id", u1.id().toString())
-                        .GET().build(),
-                HttpResponse.BodyHandlers.ofString()
-        );
-        assertEquals(1, MAPPER.readTree(refResp.body()).get("totalCount").asInt());
-        assertEquals(u2.login(), MAPPER.readTree(refResp.body()).get("invited").get(0).get("login").asText());
-
-        refResp = httpClient.send(
-                HttpRequest.newBuilder(URI.create(restartedBaseUrl + "/referrals"))
-                        .header("X-User-Id", u2.id().toString())
-                        .GET().build(),
-                HttpResponse.BodyHandlers.ofString()
-        );
-        assertEquals(0, MAPPER.readTree(refResp.body()).get("totalCount").asInt());
+        JsonNode u2Referrals = expectJson(sendAs(u2.id(), "GET", "/referrals", null), 200);
+        assertEquals(0, u2Referrals.get("totalCount").asInt());
 
         // Заявки сохраняются
-        HttpResponse<String> incomingResp = httpClient.send(
-                HttpRequest.newBuilder(URI.create(restartedBaseUrl + "/friend-requests/incoming"))
-                        .header("X-User-Id", u4.id().toString())
-                        .GET().build(),
-                HttpResponse.BodyHandlers.ofString()
-        );
-        JsonNode incomingList = expectJson(incomingResp, 200).get("requests");
+        JsonNode incomingList = expectJson(sendAs(u4.id(), "GET", "/friend-requests/incoming", null), 200)
+                .get("requests");
         assertEquals(1, incomingList.size());
         assertEquals(pendingReqId.toString(), incomingList.get(0).get("id").asText());
         assertEquals("pending", incomingList.get(0).get("status").asText());
 
         // Дружба сохранилась
-        HttpResponse<String> u1FriendsResp = httpClient.send(
-                HttpRequest.newBuilder(URI.create(restartedBaseUrl + "/friends"))
-                        .header("X-User-Id", u1.id().toString())
-                        .GET().build(),
-                HttpResponse.BodyHandlers.ofString()
-        );
-        JsonNode u1Friends = expectJson(u1FriendsResp, 200);
+        JsonNode u1Friends = getFriends(u1);
         assertEquals(1, u1Friends.size());
         assertContainsFriend(u1Friends, u2);
-
-        restartedApp.stop();
     }
-
-
-
-
 }

@@ -1,10 +1,6 @@
 package org.friendship_referral_service.service;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.UUID;
-
+import lombok.RequiredArgsConstructor;
 import org.friendship_referral_service.config.TransactionRunner;
 import org.friendship_referral_service.dao.FriendRequestDao;
 import org.friendship_referral_service.dao.FriendshipDao;
@@ -16,7 +12,10 @@ import org.friendship_referral_service.exception.ConflictException;
 import org.friendship_referral_service.exception.EntityNotFoundException;
 import org.friendship_referral_service.exception.ForbiddenException;
 
-import lombok.RequiredArgsConstructor;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 
 @RequiredArgsConstructor
 public class FriendRequestService {

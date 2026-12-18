@@ -1,17 +1,17 @@
 package org.friendship_referral_service.dao;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.UUID;
-
 import org.friendship_referral_service.entity.FriendshipRequestEntity;
 import org.friendship_referral_service.entity.enums.FriendshipRequestStatus;
 import org.jdbi.v3.sqlobject.config.RegisterBeanMapper;
 import org.jdbi.v3.sqlobject.customizer.Bind;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 
 @RegisterBeanMapper(FriendshipRequestEntity.class)
 public interface FriendRequestDao {
