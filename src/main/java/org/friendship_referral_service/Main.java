@@ -21,8 +21,6 @@ public class Main {
                 jdbi.onDemand(FriendshipDao.class)
         );
         app.start();
-
-        app.start();
         System.out.println("Server started on port 8080");
     }
 }
