@@ -181,3 +181,41 @@ src/main/java/org/friendship_referral_service/
 3. Слой доступа к данным (`dao` + `entity`):
    * Реализован на JDBI (`SqlObject`) поверх пула соединений `HikariCP`.
    * Целостность данных дополнительно гарантируется на уровне схемы PostgreSQL (`referral_service`).
+
+### Модель данных (PostgreSQL, схема `referral_service`)
+* users — учётные записи пользователей (`id`, `login`, `referral_code`, `invited_by`, `created_at`). Поле `invited_by` ссылается на `users(id)` и фиксирует реферальную связь; при удалении из друзей это поле не очищается.
+* friendship_request — заявки в друзья (`id`, `sender_id`, `receiver_id`, `status`, `created_at`, `updated_at`). Статус хранится в типе `ENUM` (`pending`, `accepted`, `rejected`, `cancelled`). Ограничения БД запрещают отправку заявки самому себе и дублирование открытых заявок между одной парой пользователей.
+* friendship — подтверждённые дружеские связи (`id`, `user_id`, `friend_id`, `created_at`). При принятии заявки в одной транзакции создаются две симметричные записи (`U1 → U2` и `U2 → U1`), а при удалении из друзей удаляются обе.
+
+### Модель данных (ER-диаграмма)
+
+```mermaid
+erDiagram
+    users {
+        UUID id PK
+        VARCHAR login UK
+        VARCHAR referral_code UK
+        UUID invited_by FK
+        TIMESTAMP created_at
+    }
+
+    friendship_request {
+        UUID id PK
+        UUID sender_id FK
+        UUID receiver_id FK
+        friendship_request_status status "pending | accepted | rejected | cancelled"
+        TIMESTAMP created_at
+        TIMESTAMP updated_at
+    }
+
+    friendship {
+        UUID id PK
+        UUID user_id FK
+        UUID friend_id FK
+        TIMESTAMP created_at
+    }
+
+    users ||--o{ users : "invited_by (пригласил)"
+    users ||--o{ friendship_request : "sender_id / receiver_id"
+    users ||--o{ friendship : "user_id / friend_id"
+```
