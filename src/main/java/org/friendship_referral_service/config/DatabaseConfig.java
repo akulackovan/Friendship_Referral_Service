@@ -1,14 +1,13 @@
 package org.friendship_referral_service.config;
 
-import java.io.InputStream;
-import java.util.Properties;
-
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.postgres.PostgresPlugin;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
+import java.io.InputStream;
+import java.util.Properties;
 
 public class DatabaseConfig {
 
@@ -19,14 +18,21 @@ public class DatabaseConfig {
                 throw new IllegalStateException("Файл db.properties не найден");
             }
             props.load(is);
-        } catch (Exception e) {
+        }
+        catch (Exception e) {
             throw new RuntimeException("Ошибка чтения db.properties", e);
         }
 
         HikariConfig hikariConfig = new HikariConfig();
-        hikariConfig.setJdbcUrl(props.getProperty("db.url"));
-        hikariConfig.setUsername(props.getProperty("db.user"));
-        hikariConfig.setPassword(props.getProperty("db.password"));
+        hikariConfig.setJdbcUrl(
+                System.getenv().getOrDefault("DB_URL", props.getProperty("db.url"))
+        );
+        hikariConfig.setUsername(
+                System.getenv().getOrDefault("DB_USER", props.getProperty("db.user"))
+        );
+        hikariConfig.setPassword(
+                System.getenv().getOrDefault("DB_PASSWORD", props.getProperty("db.password"))
+        );
 
         HikariDataSource dataSource = new HikariDataSource(hikariConfig);
 
