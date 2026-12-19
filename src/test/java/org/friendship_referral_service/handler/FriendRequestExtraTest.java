@@ -21,57 +21,57 @@ class FriendRequestExtraTest extends FriendsApiTestBase {
     @Test
     @DisplayName("Доп. задание 1: Пользователь получает список отправленных им заявок с корректными получателями и статусами")
     void outgoingRequests_returnsSentRequestsWithCorrectReceiversAndStatuses() throws Exception {
-        TestUser u1 = registerUser("user1");
         TestUser u2 = registerUser("user2");
         TestUser u3 = registerUser("user3");
         TestUser u4 = registerUser("user4");
+        TestUser u5 = registerUser("user5");
 
-        UUID reqToU2 = sendFriendRequest(u1, u2);
-        UUID reqToU3 = sendFriendRequest(u1, u3);
-        acceptFriendRequest(u3, reqToU3);
-        UUID reqToU4 = sendFriendRequest(u1, u4);
-        rejectFriendRequest(u4, reqToU4);
+        UUID reqToU3 = sendFriendRequest(u2, u3);
+        UUID reqToU4 = sendFriendRequest(u2, u4);
+        acceptFriendRequest(u4, reqToU4);
+        UUID reqToU5 = sendFriendRequest(u2, u5);
+        rejectFriendRequest(u5, reqToU5);
 
-        JsonNode outgoing = expectJson(sendAs(u1.id(), "GET", "/friend-requests/outgoing", null), 200);
+        JsonNode outgoing = expectJson(sendAs(u2.id(), "GET", "/friend-requests/outgoing", null), 200);
         assertEquals(3, outgoing.get("requests").size());
-        assertContainsRequest(outgoing, reqToU2, u2, "pending");
-        assertContainsRequest(outgoing, reqToU3, u3, "accepted");
-        assertContainsRequest(outgoing, reqToU4, u4, "rejected");
+        assertContainsRequest(outgoing, reqToU3, u3, "pending");
+        assertContainsRequest(outgoing, reqToU4, u4, "accepted");
+        assertContainsRequest(outgoing, reqToU5, u5, "rejected");
 
-        assertTrue(expectJson(sendAs(u2.id(), "GET", "/friend-requests/outgoing", null), 200)
-                .get("requests").isEmpty());
         assertTrue(expectJson(sendAs(u3.id(), "GET", "/friend-requests/outgoing", null), 200)
                 .get("requests").isEmpty());
         assertTrue(expectJson(sendAs(u4.id(), "GET", "/friend-requests/outgoing", null), 200)
                 .get("requests").isEmpty());
-
-        JsonNode u2Incoming = expectJson(sendAs(u2.id(), "GET", "/friend-requests/incoming", null), 200)
-                .get("requests");
-        assertEquals(1, u2Incoming.size());
-        assertEquals(reqToU2.toString(), u2Incoming.get(0).get("id").asText());
-        assertEquals(u1.id().toString(), u2Incoming.get(0).get("senderId").asText());
-        assertEquals("pending", u2Incoming.get(0).get("status").asText());
-
-        assertTrue(expectJson(sendAs(u3.id(), "GET", "/friend-requests/incoming", null), 200)
+        assertTrue(expectJson(sendAs(u5.id(), "GET", "/friend-requests/outgoing", null), 200)
                 .get("requests").isEmpty());
+
+        JsonNode u3Incoming = expectJson(sendAs(u3.id(), "GET", "/friend-requests/incoming", null), 200)
+                .get("requests");
+        assertEquals(1, u3Incoming.size());
+        assertEquals(reqToU3.toString(), u3Incoming.get(0).get("id").asText());
+        assertEquals(u2.id().toString(), u3Incoming.get(0).get("senderId").asText());
+        assertEquals("pending", u3Incoming.get(0).get("status").asText());
+
         assertTrue(expectJson(sendAs(u4.id(), "GET", "/friend-requests/incoming", null), 200)
+                .get("requests").isEmpty());
+        assertTrue(expectJson(sendAs(u5.id(), "GET", "/friend-requests/incoming", null), 200)
                 .get("requests").isEmpty());
     }
 
     @Test
     @DisplayName("Доп. задание 2: Отправитель отменяет заявку со статусом pending. Статус меняется на cancelled, после чего новую заявку тому же пользователю можно отправить повторно.")
     void cancelRequest_changesStatusToCancelledAndAllowsNewRequest() throws Exception {
-        TestUser u1 = registerUser("user1");
         TestUser u2 = registerUser("user2");
         TestUser u3 = registerUser("user3");
+        TestUser u4 = registerUser("user4");
 
-        UUID firstRequestId = sendFriendRequest(u1, u2);
+        UUID firstRequestId = sendFriendRequest(u2, u3);
 
-        expectError(sendAs(u2.id(), "POST", "/friend-requests/" + firstRequestId + "/cancel", null), 403);
         expectError(sendAs(u3.id(), "POST", "/friend-requests/" + firstRequestId + "/cancel", null), 403);
+        expectError(sendAs(u4.id(), "POST", "/friend-requests/" + firstRequestId + "/cancel", null), 403);
 
         JsonNode cancelled = expectJson(
-                sendAs(u1.id(), "POST", "/friend-requests/" + firstRequestId + "/cancel", null), 200);
+                sendAs(u2.id(), "POST", "/friend-requests/" + firstRequestId + "/cancel", null), 200);
         assertEquals(firstRequestId.toString(), cancelled.get("id").asText());
         assertEquals("cancelled", cancelled.get("status").asText());
         assertEquals(FriendshipRequestStatus.CANCELLED,
@@ -79,17 +79,17 @@ class FriendRequestExtraTest extends FriendsApiTestBase {
         assertEquals(0, countPendingRequests());
         assertEquals(0, countFriendshipRows());
 
-        JsonNode u2Incoming = expectJson(sendAs(u2.id(), "GET", "/friend-requests/incoming", null), 200)
+        JsonNode u3Incoming = expectJson(sendAs(u3.id(), "GET", "/friend-requests/incoming", null), 200)
                 .get("requests");
-        assertTrue(u2Incoming.isEmpty());
+        assertTrue(u3Incoming.isEmpty());
 
         JsonNode cancelledAgain = expectJson(
-                sendAs(u1.id(), "POST", "/friend-requests/" + firstRequestId + "/cancel", null), 200);
+                sendAs(u2.id(), "POST", "/friend-requests/" + firstRequestId + "/cancel", null), 200);
         assertEquals("cancelled", cancelledAgain.get("status").asText());
 
-        UUID secondRequestId = sendFriendRequest(u1, u2);
+        UUID secondRequestId = sendFriendRequest(u2, u3);
         assertNotEquals(firstRequestId, secondRequestId);
-        assertEquals(2, countRequestsBetween(u1, u2));
+        assertEquals(2, countRequestsBetween(u2, u3));
     }
 
     @ParameterizedTest(name = "заявка в статусе {0}: отмена невозможна")
@@ -111,7 +111,7 @@ class FriendRequestExtraTest extends FriendsApiTestBase {
     }
 
     @Test
-    @DisplayName("Доп. задание 3: Одновременные запросы — встречные заявки, одна открытая, один получает 409")
+    @DisplayName("Доп. задание 3: Одновременные запросы — встречные заявки U2 и U3, одна открытая, один получает 409")
     void concurrentOppositeRequests_oneSucceedsWith200AndOtherGets409() throws Exception {
         TestUser u2 = registerUser("user2");
         TestUser u3 = registerUser("user3");
@@ -138,7 +138,7 @@ class FriendRequestExtraTest extends FriendsApiTestBase {
     }
 
     @Test
-    @DisplayName("Доп. задание 3: Одновременные повторные заявки — один ID, дублей нет")
+    @DisplayName("Доп. задание 3: Одновременные повторные заявки U2 -> U3 — один ID, дублей нет")
     void concurrentRepeatRequests_returnSameRequest() throws Exception {
         TestUser u2 = registerUser("user2");
         TestUser u3 = registerUser("user3");
@@ -160,7 +160,7 @@ class FriendRequestExtraTest extends FriendsApiTestBase {
     }
 
     @Test
-    @DisplayName("Доп. задание 3: Одновременное принятие одной заявки — одна дружба")
+    @DisplayName("Доп. задание 3: Одновременное принятие одной заявки U2 -> U3 — одна дружба")
     void concurrentAccept_createsSingleFriendship() throws Exception {
         TestUser u2 = registerUser("user2");
         TestUser u3 = registerUser("user3");
