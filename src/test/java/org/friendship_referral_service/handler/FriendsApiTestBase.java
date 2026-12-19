@@ -1,33 +1,26 @@
 package org.friendship_referral_service.handler;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.fail;
-
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
+import org.friendship_referral_service.App;
 import org.friendship_referral_service.config.TransactionRunner;
-import org.friendship_referral_service.service.FriendRequestService;
-import org.friendship_referral_service.service.FriendService;
-import org.friendship_referral_service.service.UserService;
 import org.friendship_referral_service.support.InMemoryFriendRequestDao;
 import org.friendship_referral_service.support.InMemoryFriendshipDao;
 import org.friendship_referral_service.support.InMemoryUserDao;
 import org.junit.jupiter.api.AfterEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 import org.junit.jupiter.api.BeforeEach;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.HttpServer;
 
 public abstract class FriendsApiTestBase {
 
@@ -37,8 +30,7 @@ public abstract class FriendsApiTestBase {
     protected InMemoryFriendshipDao friendshipDao;
     protected InMemoryFriendRequestDao friendRequestDao;
 
-    private HttpServer server;
-    private ExecutorService executor;
+    private App app;
     private HttpClient client;
     private String baseUrl;
 
@@ -55,28 +47,10 @@ public abstract class FriendsApiTestBase {
             }
         };
 
-        UserService userService = new UserService(userDao);
-        FriendRequestService friendRequestService = new FriendRequestService(
-                transactionRunner, friendRequestDao, friendshipDao, userDao);
-        FriendService friendService = new FriendService(friendshipDao, userDao);
+        app = new App(0, 4, transactionRunner, userDao, friendRequestDao, friendshipDao);
+        app.start();
 
-        UserHandler userHandler = new UserHandler(userDao, userService);
-        FriendRequestHandler friendRequestHandler =
-                new FriendRequestHandler(userDao, friendRequestService);
-        FriendHandler friendHandler = new FriendHandler(userDao, friendService);
-
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/register", userHandler);
-        server.createContext("/join", userHandler);
-        server.createContext("/code", userHandler);
-        server.createContext("/referrals", userHandler);
-        server.createContext("/friend-requests", friendRequestHandler);
-        server.createContext("/friends", friendHandler);
-        executor = Executors.newFixedThreadPool(4);
-        server.setExecutor(executor);
-        server.start();
-
-        baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        baseUrl = "http://127.0.0.1:" + app.getPort();
         client = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .build();
@@ -84,11 +58,8 @@ public abstract class FriendsApiTestBase {
 
     @AfterEach
     void tearDown() {
-        if (server != null) {
-            server.stop(0);
-        }
-        if (executor != null) {
-            executor.shutdownNow();
+        if (app != null) {
+            app.stop();
         }
     }
 
@@ -109,6 +80,22 @@ public abstract class FriendsApiTestBase {
         }
         return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
+
+    protected HttpResponse<String> sendRaw(String method, String path, String rawUserId, String rawBody)
+            throws IOException, InterruptedException {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .header("Content-Type", "application/json");
+        if (rawUserId != null) {
+            builder.header("X-User-Id", rawUserId);
+        }
+        if (rawBody != null) {
+            builder.method(method, HttpRequest.BodyPublishers.ofString(rawBody));
+        } else {
+            builder.method(method, HttpRequest.BodyPublishers.noBody());
+        }
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
 
     protected HttpResponse<String> sendAs(UUID userId, String method, String path, Object body)
             throws IOException, InterruptedException {

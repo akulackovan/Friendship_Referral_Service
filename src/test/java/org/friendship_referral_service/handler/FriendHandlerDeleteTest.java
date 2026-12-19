@@ -1,11 +1,10 @@
 package org.friendship_referral_service.handler;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.net.http.HttpResponse;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +13,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 class FriendHandlerDeleteTest extends FriendsApiTestBase {
 
     @Test
-    @DisplayName("U6 дважды удаляет U1: оба раза 204, списки друзей пусты, U6 остаётся приглашённым U1")
+    @DisplayName("Сценарий 12. U6 дважды удаляет U1: оба раза 204, списки друзей пусты, U6 остаётся приглашённым U1")
     void deleteFriend_removesFriendshipForBothAndKeepsReferralLink() throws Exception {
         TestUser u1 = registerUser("user1");
         TestUser u6 = registerInvitedUser("user6", u1);

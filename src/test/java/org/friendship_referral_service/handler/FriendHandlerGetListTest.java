@@ -1,8 +1,5 @@
 package org.friendship_referral_service.handler;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.net.http.HttpResponse;
 import java.util.Iterator;
 import java.util.Map;
@@ -10,6 +7,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 class FriendHandlerGetListTest extends FriendsApiTestBase {
 
     @Test
-    @DisplayName("U2 и U3 после принятия заявки видят друг друга в списках друзей")
+    @DisplayName("Сценарий 9. U2 и U3 после принятия заявки видят друг друга в списках друзей")
     void getFriends_returnsFriendsAfterRequestAccepted() throws Exception {
         TestUser u2 = registerUser("user2");
         TestUser u3 = registerUser("user3");
