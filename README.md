@@ -189,33 +189,4 @@ src/main/java/org/friendship_referral_service/
 
 ### Модель данных (ER-диаграмма)
 
-```mermaid
-erDiagram
-    users {
-        UUID id PK
-        VARCHAR login UK
-        VARCHAR referral_code UK
-        UUID invited_by FK
-        TIMESTAMP created_at
-    }
-
-    friendship_request {
-        UUID id PK
-        UUID sender_id FK
-        UUID receiver_id FK
-        friendship_request_status status "pending | accepted | rejected | cancelled"
-        TIMESTAMP created_at
-        TIMESTAMP updated_at
-    }
-
-    friendship {
-        UUID id PK
-        UUID user_id FK
-        UUID friend_id FK
-        TIMESTAMP created_at
-    }
-
-    users ||--o{ users : "invited_by (пригласил)"
-    users ||--o{ friendship_request : "sender_id / receiver_id"
-    users ||--o{ friendship : "user_id / friend_id"
-```
+<img width="472" height="346" alt="image" src="https://github.com/user-attachments/assets/afdffb3a-4d59-41a9-8787-591b966c4a71" />
