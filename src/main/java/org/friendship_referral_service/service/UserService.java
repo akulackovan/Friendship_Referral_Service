@@ -1,15 +1,14 @@
 package org.friendship_referral_service.service;
 
-import java.util.List;
-import java.util.UUID;
-
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.friendship_referral_service.dao.UserDao;
 import org.friendship_referral_service.entity.UserEntity;
 import org.friendship_referral_service.exception.BadRequestException;
 import org.friendship_referral_service.exception.EntityNotFoundException;
 
-import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.util.List;
+import java.util.UUID;
 
 @Slf4j
 @AllArgsConstructor

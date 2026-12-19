@@ -1,34 +1,64 @@
 package org.friendship_referral_service.handler;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.friendship_referral_service.App;
+import org.friendship_referral_service.config.JdbiTransactionRunner;
+import org.friendship_referral_service.dao.FriendRequestDao;
+import org.friendship_referral_service.dao.FriendshipDao;
+import org.friendship_referral_service.dao.UserDao;
+import org.jdbi.v3.core.Jdbi;
+import org.jdbi.v3.postgres.PostgresPlugin;
+import org.jdbi.v3.sqlobject.SqlObjectPlugin;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.testcontainers.containers.PostgreSQLContainer;
+
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
-import org.friendship_referral_service.App;
-import org.friendship_referral_service.config.TransactionRunner;
-import org.friendship_referral_service.support.InMemoryFriendRequestDao;
-import org.friendship_referral_service.support.InMemoryFriendshipDao;
-import org.friendship_referral_service.support.InMemoryUserDao;
-import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
-import org.junit.jupiter.api.BeforeEach;
-
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 public abstract class FriendsApiTestBase {
 
     protected static final ObjectMapper MAPPER = new ObjectMapper();
 
-    protected InMemoryUserDao userDao;
-    protected InMemoryFriendshipDao friendshipDao;
-    protected InMemoryFriendRequestDao friendRequestDao;
+    private static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:16-alpine")
+                    .withDatabaseName("referral_db")
+                    .withUsername("postgres")
+                    .withPassword("password");
+
+    static {
+        POSTGRES.start();
+        applySchema();
+    }
+
+    protected Jdbi jdbi;
+    protected UserDao userDao;
+    protected FriendshipDao friendshipDao;
+    protected FriendRequestDao friendRequestDao;
 
     private App app;
     private HttpClient client;
@@ -36,18 +66,31 @@ public abstract class FriendsApiTestBase {
 
     @BeforeEach
     void setUp() throws IOException {
-        userDao = new InMemoryUserDao();
-        friendshipDao = new InMemoryFriendshipDao();
-        friendRequestDao = new InMemoryFriendRequestDao();
+        clearDatabase();
+        startApplication();
+    }
 
-        TransactionRunner transactionRunner = new TransactionRunner() {
-            @Override
-            public <T> T run(Supplier<T> action) {
-                return action.get();
-            }
-        };
+    @AfterEach
+    void tearDown() {
+        stopApplication();
+    }
 
-        app = new App(0, 4, transactionRunner, userDao, friendRequestDao, friendshipDao);
+    protected void restartApplication() throws IOException {
+        stopApplication();
+        startApplication();
+    }
+
+    private void startApplication() throws IOException {
+        jdbi = Jdbi.create(POSTGRES.getJdbcUrl() + "&currentSchema=referral_service",
+                        POSTGRES.getUsername(), POSTGRES.getPassword())
+                .installPlugin(new SqlObjectPlugin())
+                .installPlugin(new PostgresPlugin());
+        userDao = jdbi.onDemand(UserDao.class);
+        friendshipDao = jdbi.onDemand(FriendshipDao.class);
+        friendRequestDao = jdbi.onDemand(FriendRequestDao.class);
+
+        app = new App(0, 4, new JdbiTransactionRunner(jdbi),
+                userDao, friendRequestDao, friendshipDao);
         app.start();
 
         baseUrl = "http://127.0.0.1:" + app.getPort();
@@ -56,10 +99,91 @@ public abstract class FriendsApiTestBase {
                 .build();
     }
 
-    @AfterEach
-    void tearDown() {
+    private void stopApplication() {
         if (app != null) {
             app.stop();
+        }
+    }
+
+    private static void applySchema() {
+        String sql;
+        try (InputStream is = FriendsApiTestBase.class.getClassLoader().getResourceAsStream("db/init.sql")) {
+            if (is == null) {
+                throw new IllegalStateException("db/init.sql not found");
+            }
+            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to read db/init.sql", e);
+        }
+
+        try (Connection connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement statement = connection.createStatement()) {
+            statement.execute(sql);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to apply db/init.sql", e);
+        }
+    }
+
+    private void clearDatabase() {
+        try (Connection connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement statement = connection.createStatement()) {
+            statement.execute("TRUNCATE referral_service.users, referral_service.friendship, "
+                    + "referral_service.friendship_request CASCADE");
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to clear database", e);
+        }
+    }
+
+    protected int countFriendshipRows() {
+        return jdbi.withHandle(handle -> handle
+                .createQuery("SELECT count(*) FROM friendship")
+                .mapTo(Integer.class)
+                .one());
+    }
+
+    protected long countPendingRequests() {
+        return jdbi.withHandle(handle -> handle
+                .createQuery("SELECT count(*) FROM friendship_request WHERE status = 'pending'")
+                .mapTo(Long.class)
+                .one());
+    }
+
+    protected long countRequestsBetween(TestUser first, TestUser second) {
+        return jdbi.withHandle(handle -> handle
+                .createQuery("""
+                        SELECT count(*) FROM friendship_request
+                        WHERE (sender_id = :first AND receiver_id = :second)
+                           OR (sender_id = :second AND receiver_id = :first)
+                        """)
+                .bind("first", first.id())
+                .bind("second", second.id())
+                .mapTo(Long.class)
+                .one());
+    }
+
+    protected <T> List<T> runConcurrently(Callable<T>... actions) {
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(actions.length);
+        try {
+            List<Future<T>> futures = new ArrayList<>();
+            for (Callable<T> action : actions) {
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    return action.call();
+                }));
+            }
+            start.countDown();
+            List<T> results = new ArrayList<>();
+            for (Future<T> future : futures) {
+                results.add(future.get(30, TimeUnit.SECONDS));
+            }
+            return results;
+        } catch (Exception e) {
+            throw new IllegalStateException("Concurrent actions failed", e);
+        } finally {
+            executor.shutdownNow();
         }
     }
 
@@ -96,7 +220,6 @@ public abstract class FriendsApiTestBase {
         return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-
     protected HttpResponse<String> sendAs(UUID userId, String method, String path, Object body)
             throws IOException, InterruptedException {
         return send(method, path, userId.toString(), body);
@@ -107,6 +230,14 @@ public abstract class FriendsApiTestBase {
         assertEquals(expectedStatus, response.statusCode(),
                 () -> "Unexpected status, body: " + response.body());
         return MAPPER.readTree(response.body());
+    }
+
+    protected static JsonNode expectError(HttpResponse<String> response, int expectedStatus)
+            throws IOException {
+        JsonNode body = expectJson(response, expectedStatus);
+        assertTrue(body.hasNonNull("error"), "Expected 'error' field in body: " + response.body());
+        assertFalse(body.get("error").asText().isBlank(), "Expected non-empty 'error' message in body: " + response.body());
+        return body;
     }
 
     protected TestUser registerUser(String login) throws Exception {
@@ -133,6 +264,18 @@ public abstract class FriendsApiTestBase {
     protected JsonNode acceptFriendRequest(TestUser receiver, UUID requestId) throws Exception {
         HttpResponse<String> response = sendAs(receiver.id(), "POST",
                 "/friend-requests/" + requestId + "/accept", null);
+        return expectJson(response, 200);
+    }
+
+    protected JsonNode rejectFriendRequest(TestUser receiver, UUID requestId) throws Exception {
+        HttpResponse<String> response = sendAs(receiver.id(), "POST",
+                "/friend-requests/" + requestId + "/reject", null);
+        return expectJson(response, 200);
+    }
+
+    protected JsonNode cancelFriendRequest(TestUser sender, UUID requestId) throws Exception {
+        HttpResponse<String> response = sendAs(sender.id(), "POST",
+                "/friend-requests/" + requestId + "/cancel", null);
         return expectJson(response, 200);
     }
 

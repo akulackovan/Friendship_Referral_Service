@@ -1,10 +1,9 @@
 package org.friendship_referral_service.config;
 
-import java.util.function.Supplier;
-
+import lombok.RequiredArgsConstructor;
 import org.jdbi.v3.core.Jdbi;
 
-import lombok.RequiredArgsConstructor;
+import java.util.function.Supplier;
 
 @RequiredArgsConstructor
 public class JdbiTransactionRunner implements TransactionRunner {
