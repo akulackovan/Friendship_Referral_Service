@@ -12,7 +12,7 @@
 * Ланда Павел
 
 
-[Распределение](https://docs.google.com/spreadsheets/d/1EO8NqOaiaRsioVb-cQi24zAXVEvAujtDzxpHvW2JcFU/edit?gid=0#gid=0)
+[Распределение](https://docs.google.com/spreadsheets/d/1gtHK4xr47vY9gaSS17x1s2NeU_doWjehoUlSawM6bQ4/edit?usp=sharing)
 
 ## Основные операции сервиса
 
@@ -60,7 +60,7 @@ mvn clean test
 ### Сброс базы данных к стартовому состоянию
 
 ```
-bash docker compose down -v && docker compose up --build -d 
+docker compose down -v && docker compose up --build -d 
 ```
 
 
@@ -102,11 +102,11 @@ bash docker compose down -v && docker compose up --build -d
 
 ```bash
 # 1. Получить реферальный код U1
-curl -i http://localhost:8080/code \
+curl -i  -w "\n" http://localhost:8080/code \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000001"
 
 # 2. Зарегистрировать user6 по коду U1
-curl -i -X POST http://localhost:8080/join \
+curl -i -w "\n" -X POST http://localhost:8080/join \
   -H "Content-Type: application/json" \
   -d '{"login": "user6", "code": "DEMO0001"}'
 
@@ -115,25 +115,25 @@ curl -i http://localhost:8080/referrals \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000001"
 
 # 4. U2 отправляет заявку в друзья U3
-curl -i -X POST http://localhost:8080/friend-requests \
+curl -i  -w "\n" -X POST http://localhost:8080/friend-requests \
   -H "Content-Type: application/json" \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000002" \
   -d '{"receiverId": "00000000-0000-0000-0000-000000000003"}'
 
 # 5. U3 просматривает входящие заявки
-curl -i http://localhost:8080/friend-requests/incoming \
+curl -i  -w "\n" http://localhost:8080/friend-requests/incoming \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000003"
 
 # 6. U3 принимает заявку (подставьте ID заявки из шага 4)
-curl -i -X POST http://localhost:8080/friend-requests/<REQUEST_ID>/accept \
+curl -i  -w "\n" -X POST http://localhost:8080/friend-requests/<REQUEST_ID>/accept \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000003"
 
 # 7. U2 проверяет список друзей
-curl -i http://localhost:8080/friends \
+curl -i  -w "\n" http://localhost:8080/friends \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000002"
 
 # 8. U2 удаляет U3 из друзей
-curl -i -X DELETE http://localhost:8080/friends/00000000-0000-0000-0000-000000000003 \
+curl -i  -w "\n" -X DELETE http://localhost:8080/friends/00000000-0000-0000-0000-000000000003 \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000002"
 ```
 
