@@ -12,6 +12,8 @@ import org.friendship_referral_service.exception.EndpointNotFoundException;
 import org.friendship_referral_service.service.UserService;
 
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,13 +42,7 @@ public class UserHandler extends BaseHttpHandler{
                     }
                     case "/join" -> {
                         RegisterByReferralCodeRequest body = readBody(exchange, RegisterByReferralCodeRequest.class);
-                        String code = (body.code() != null && !body.code().isBlank())
-                                ? body.code()
-                                : extractQueryParam(exchange, "ref");
-
-                        if (code == null || code.isBlank()) {
-                            throw new BadRequestException("Referral code is required");
-                        }
+                        String code = referralCode(body.code(), exchange.getRequestURI().getRawQuery());
                         registration(exchange, body.login(), code);
                     }
                     default -> throw new EndpointNotFoundException("Endpoint not found: " + method + " " + path);
@@ -61,6 +57,39 @@ public class UserHandler extends BaseHttpHandler{
             }
             default -> throw new EndpointNotFoundException("Endpoint not found: " + method + " " + path);
         }
+    }
+
+    private String referralCode(String bodyCode, String query) {
+        String ref = extractRef(query);
+        if (bodyCode != null && ref != null && !bodyCode.equals(ref)) {
+            throw new BadRequestException("Referral codes in body and URL must match");
+        }
+        String code = bodyCode != null ? bodyCode : ref;
+        if (code == null || code.isBlank()) {
+            throw new BadRequestException("Referral code is required");
+        }
+        if (!code.matches("[A-Z0-9]{8}")) {
+            throw new BadRequestException("Referral code must contain 8 uppercase Latin letters or digits");
+        }
+        return code;
+    }
+
+    private String extractRef(String query) {
+        if (query == null) {
+            return null;
+        }
+        String ref = null;
+        for (String param : query.split("&")) {
+            String[] pair = param.split("=", 2);
+            if (!"ref".equals(URLDecoder.decode(pair[0], StandardCharsets.UTF_8))) {
+                continue;
+            }
+            if (ref != null) {
+                throw new BadRequestException("Only one ref parameter is allowed");
+            }
+            ref = pair.length == 2 ? URLDecoder.decode(pair[1], StandardCharsets.UTF_8) : "";
+        }
+        return ref;
     }
 
     private void registration(HttpExchange exchange, String login, String code) throws IOException {
