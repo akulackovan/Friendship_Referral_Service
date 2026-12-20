@@ -14,6 +14,9 @@
 
 [Распределение](https://docs.google.com/spreadsheets/d/1gtHK4xr47vY9gaSS17x1s2NeU_doWjehoUlSawM6bQ4/edit?usp=sharing)
 
+[Отчет](https://docs.google.com/document/d/1Jz7UdlOV9IIhgAkO1CaC2yAHVWmrDHq9/edit?usp=sharing&ouid=114353800064176093995&rtpof=true&sd=true)
+
+
 ## Основные операции сервиса
 
 | Операция | Входные данные | Ожидаемый результат |
