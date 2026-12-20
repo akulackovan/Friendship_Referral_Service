@@ -1,13 +1,13 @@
 package org.friendship_referral_service;
 
-import java.io.IOException;
-
 import org.friendship_referral_service.config.DatabaseConfig;
 import org.friendship_referral_service.config.JdbiTransactionRunner;
 import org.friendship_referral_service.dao.FriendRequestDao;
 import org.friendship_referral_service.dao.FriendshipDao;
 import org.friendship_referral_service.dao.UserDao;
 import org.jdbi.v3.core.Jdbi;
+
+import java.io.IOException;
 
 public class Main {
     public static void main(String[] args) throws IOException {

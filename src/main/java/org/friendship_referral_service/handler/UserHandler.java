@@ -1,10 +1,7 @@
 package org.friendship_referral_service.handler;
 
-import java.io.IOException;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
+import com.sun.net.httpserver.HttpExchange;
+import lombok.extern.slf4j.Slf4j;
 import org.friendship_referral_service.dao.UserDao;
 import org.friendship_referral_service.dto.request.RegisterByReferralCodeRequest;
 import org.friendship_referral_service.dto.request.RegisterRequest;
@@ -14,9 +11,10 @@ import org.friendship_referral_service.exception.BadRequestException;
 import org.friendship_referral_service.exception.EndpointNotFoundException;
 import org.friendship_referral_service.service.UserService;
 
-import com.sun.net.httpserver.HttpExchange;
-
-import lombok.extern.slf4j.Slf4j;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 public class UserHandler extends BaseHttpHandler{

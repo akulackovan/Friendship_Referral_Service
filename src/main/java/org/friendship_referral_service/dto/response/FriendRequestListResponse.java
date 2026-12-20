@@ -1,8 +1,8 @@
 package org.friendship_referral_service.dto.response;
 
-import java.util.List;
-
 import org.friendship_referral_service.entity.FriendshipRequestEntity;
+
+import java.util.List;
 
 public record FriendRequestListResponse(List<FriendRequestResponse> requests) {
 

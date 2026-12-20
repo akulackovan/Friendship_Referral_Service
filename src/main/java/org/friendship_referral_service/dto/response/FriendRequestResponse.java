@@ -1,8 +1,8 @@
 package org.friendship_referral_service.dto.response;
 
-import java.util.UUID;
-
 import org.friendship_referral_service.entity.FriendshipRequestEntity;
+
+import java.util.UUID;
 
 public record FriendRequestResponse(
         UUID id,
