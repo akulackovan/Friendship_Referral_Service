@@ -144,6 +144,54 @@ curl -i  -X DELETE http://localhost:8080/friends/00000000-0000-0000-0000-0000000
   -H "X-User-Id: 00000000-0000-0000-0000-000000000002"
 ```
 
+### Пример запросов Postman
+
+<details>
+<summary>Показать примеры</summary>
+  
+<img width="1916" height="805" alt="image" src="https://github.com/user-attachments/assets/a42d7d4a-4274-42bd-ae72-0ee85af6159d" />
+
+
+<img width="1919" height="913" alt="image" src="https://github.com/user-attachments/assets/c21aeb62-21b4-4872-9294-37d4f3859165" />
+
+
+<img width="1917" height="859" alt="image" src="https://github.com/user-attachments/assets/9cf15565-6b02-4569-8b18-f4a2977c4ffd" />
+
+<img width="1919" height="861" alt="image" src="https://github.com/user-attachments/assets/56f9343b-b1be-4735-97d9-c392a9a15280" />
+
+<img width="1919" height="903" alt="image" src="https://github.com/user-attachments/assets/4f8396e0-54b2-4a22-b355-da868058b204" />
+
+<img width="1919" height="882" alt="image" src="https://github.com/user-attachments/assets/90faf406-ce8f-4be0-8fa8-8f34772b0277" />
+
+<img width="1919" height="841" alt="image" src="https://github.com/user-attachments/assets/c7155f7b-f5a6-4537-86a6-499b7ecf0795" />
+
+
+<img width="1919" height="899" alt="image" src="https://github.com/user-attachments/assets/7c8bdc3a-5c3f-4887-be7f-078b2bf2d065" />
+
+<img width="1919" height="887" alt="image" src="https://github.com/user-attachments/assets/ea698b92-7817-4c17-9a24-a6f94c631e8c" />
+
+
+<img width="1919" height="844" alt="image" src="https://github.com/user-attachments/assets/651bb8aa-28ce-46b5-9357-ce91e14f08c9" />
+
+
+<img width="1919" height="927" alt="image" src="https://github.com/user-attachments/assets/18fa895b-f669-46fc-9fca-1e1e51d62c2d" />
+
+<img width="1919" height="913" alt="image" src="https://github.com/user-attachments/assets/b633e4e4-9d1f-4764-a68f-9c3e6642ace3" />
+
+
+<img width="1919" height="860" alt="image" src="https://github.com/user-attachments/assets/c4bda398-2bfa-4c91-a81c-c114b67139a7" />
+
+
+<img width="1919" height="909" alt="image" src="https://github.com/user-attachments/assets/2e9645d5-26c4-4200-9b39-f75235a066f8" />
+
+<img width="1919" height="902" alt="image" src="https://github.com/user-attachments/assets/c3372258-f152-4ce8-93c9-e9187dc47d24" />
+
+<img width="1919" height="798" alt="image" src="https://github.com/user-attachments/assets/83ea304b-57cd-488e-8700-bccc5dda5750" />
+
+
+
+</details>
+
 ## Стартовые тестовые данные
 
 При первом запуске базы данных автоматически создаются 5 тестовых пользователей без реферальных связей, открытых заявок и друзей:
@@ -157,6 +205,12 @@ curl -i  -X DELETE http://localhost:8080/friends/00000000-0000-0000-0000-0000000
 | **U5** | `user5` | `DEMO0005` | `00000000-0000-0000-0000-000000000005` |
 
 ---
+
+Были написаны тесты для 13 основных сценариев и 3 дополнительных.
+
+Результат тестирования:
+
+<img width="488" height="90" alt="image" src="https://github.com/user-attachments/assets/b134ebba-c866-4bb8-9796-072e8fc9b3f3" />
 
 
 ## Архитектура проекта
