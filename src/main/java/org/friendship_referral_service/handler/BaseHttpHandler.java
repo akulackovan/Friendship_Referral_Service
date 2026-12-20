@@ -21,12 +21,15 @@ import org.friendship_referral_service.exception.UserAlreadyExistsException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
 @RequiredArgsConstructor
 public abstract class BaseHttpHandler implements HttpHandler {
+
+    private static final String USER_ID_HEADER = "X-User-Id";
 
     protected static final ObjectMapper MAPPER = new ObjectMapper()
             .registerModule(new JavaTimeModule())
@@ -39,7 +42,7 @@ public abstract class BaseHttpHandler implements HttpHandler {
 
         String method = exchange.getRequestMethod();
         String path = exchange.getRequestURI().toString();
-        String userId = exchange.getRequestHeaders().getFirst("X-User-Id");
+        String userId = exchange.getRequestHeaders().getFirst(USER_ID_HEADER);
 
         log.info("Incoming request: {} {} (X-User-Id={})", method, path, userId != null ? userId : "none");
 
@@ -101,14 +104,27 @@ public abstract class BaseHttpHandler implements HttpHandler {
     }
 
     protected UUID requireAuthenticatedUser(HttpExchange exchange) {
-        String header = exchange.getRequestHeaders().getFirst("X-User-Id");
-        if (header == null || header.isBlank()) {
+        List<String> values = exchange.getRequestHeaders().get(USER_ID_HEADER);
+        if (values == null || values.isEmpty()) {
             throw new UnauthorizedException("Missing X-User-Id header");
         }
+        if (values.size() != 1) {
+            throw new UnauthorizedException("Multiple X-User-Id headers");
+        }
+
+        String header = values.get(0).trim();
+        if (header.isEmpty()) {
+            throw new UnauthorizedException("Missing X-User-Id header");
+        }
+
         UUID userId;
         try {
-            userId = UUID.fromString(header.trim());
+            userId = UUID.fromString(header);
         } catch (IllegalArgumentException e) {
+            throw new UnauthorizedException("Invalid X-User-Id format");
+        }
+        // UUID.fromString также принимает сокращённые значения вроде 0-0-0-0-1.
+        if (!userId.toString().equalsIgnoreCase(header)) {
             throw new UnauthorizedException("Invalid X-User-Id format");
         }
         if (userDao.findById(userId).isEmpty()) {
