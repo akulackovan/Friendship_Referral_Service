@@ -36,20 +36,31 @@ public abstract class BaseHttpHandler implements HttpHandler {
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
+
+        String method = exchange.getRequestMethod();
+        String path = exchange.getRequestURI().toString();
+        String userId = exchange.getRequestHeaders().getFirst("X-User-Id");
+
+        log.info("Incoming request: {} {} (X-User-Id={})", method, path, userId != null ? userId : "none");
+
         try {
             handleRequest(exchange);
         } catch (UnauthorizedException e) {
+            log.warn("401 Unauthorized on {} {}: {}", method, path, e.getMessage());
             sendError(exchange, 401, e.getMessage());
         } catch (ForbiddenException e) {
+            log.warn("403 Forbidden on {} {}: {}", method, path, e.getMessage());
             sendError(exchange, 403, e.getMessage());
         } catch (EntityNotFoundException | EndpointNotFoundException e) {
+            log.warn("404 Not Found on {} {}: {}", method, path, e.getMessage());
             sendError(exchange, 404, e.getMessage());
         } catch (ConflictException | UserAlreadyExistsException e) {
             sendError(exchange, 409, e.getMessage());
         } catch (BadRequestException | IllegalArgumentException | InvalidReferralCodeException e) {
+            log.warn("400 Bad Request on {} {}: {}", method, path, e.getMessage());
             sendError(exchange, 400, e.getMessage());
         } catch (Exception e) {
-            log.error("Unhandled error", e);
+            log.error("500 Internal Server Error on {} {}", method, path, e);
             sendError(exchange, 500, "Internal server error");
         }
     }
