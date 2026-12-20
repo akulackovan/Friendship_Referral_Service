@@ -60,7 +60,7 @@ mvn clean test
 ### Сброс базы данных к стартовому состоянию
 
 ```
-docker compose down -v && docker compose up --build -d 
+docker compose down -v && docker compose up --build -d
 ```
 
 
@@ -100,40 +100,47 @@ docker compose down -v && docker compose up --build -d
 
 ## Примеры проверки через `curl`
 
-```bash
-# 1. Получить реферальный код U1
-curl -i  -w "\n" http://localhost:8080/code \
+1. Получить реферальный код U1
+```bash {"shell":"bash"}
+curl -i http://localhost:8080/code \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000001"
-
-# 2. Зарегистрировать user6 по коду U1
-curl -i -w "\n" -X POST http://localhost:8080/join \
+```
+2. Зарегистрировать user6 по коду U1
+```bash
+curl -i -X POST http://localhost:8080/join \
   -H "Content-Type: application/json" \
   -d '{"login": "user6", "code": "DEMO0001"}'
-
-# 3. Проверить список приглашённых у U1
+```
+3. Проверить список приглашённых у U1
+```bash
 curl -i http://localhost:8080/referrals \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000001"
-
-# 4. U2 отправляет заявку в друзья U3
-curl -i  -w "\n" -X POST http://localhost:8080/friend-requests \
+```
+4. U2 отправляет заявку в друзья U3
+```bash
+curl -i  -X POST http://localhost:8080/friend-requests \
   -H "Content-Type: application/json" \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000002" \
   -d '{"receiverId": "00000000-0000-0000-0000-000000000003"}'
-
-# 5. U3 просматривает входящие заявки
-curl -i  -w "\n" http://localhost:8080/friend-requests/incoming \
+```
+5. U3 просматривает входящие заявки
+```bash
+curl -i  http://localhost:8080/friend-requests/incoming \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000003"
-
-# 6. U3 принимает заявку (подставьте ID заявки из шага 4)
-curl -i  -w "\n" -X POST http://localhost:8080/friend-requests/<REQUEST_ID>/accept \
+```
+6. U3 принимает заявку (подставьте ID заявки из шага 4)
+```bash
+curl -i  -X POST http://localhost:8080/friend-requests/<REQUEST_ID>/accept \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000003"
-
-# 7. U2 проверяет список друзей
-curl -i  -w "\n" http://localhost:8080/friends \
+```
+7. U2 проверяет список друзей
+```bash
+curl -i  http://localhost:8080/friends \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000002"
-
-# 8. U2 удаляет U3 из друзей
-curl -i  -w "\n" -X DELETE http://localhost:8080/friends/00000000-0000-0000-0000-000000000003 \
+```
+8. U2 удаляет U3 из друзей
+```bash
+curl -i  -X DELETE http://localhost:8080/friends/00000000-0000-0000-0000-000000000003 \
   -H "X-User-Id: 00000000-0000-0000-0000-000000000002"
 ```
 
