@@ -5,10 +5,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.net.http.HttpResponse;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,24 +33,39 @@ public class UserHandlerTest extends FriendsApiTestBase {
     }
 
     @Test
-    @DisplayName("Сценарий 2: Регистрация по реферальной ссылке. Новый пользователь user6 регистрируется по DEMO0001. Созданы U6 и связь U1 → U6. У U1 один приглашённый, списки друзей пусты")
+    @DisplayName("Сценарий 2: Регистрация по реферальной ссылке. Несколько новых пользователей регистрируются по ссылке с кодом U1. Созданы U6, U7 и связи U1 → U6, U1 → U7. У U1 два приглашённых, списки друзей пусты")
     void joinWithReferrals_linksRefLinkInviterAndReturnsInvitedList() throws Exception {
         TestUser u1 = registerUser("user1");
+        String refLink = "/join?ref=" + u1.referralCode();
 
-        HttpResponse<String> linkResp = send("POST", "/join?ref=" + u1.referralCode(), null,
+        HttpResponse<String> firstResp = send("POST", refLink, null,
                 Map.of("login", "user6"));
-        JsonNode u6Body = expectJson(linkResp, 200);
+        JsonNode u6Body = expectJson(firstResp, 200);
         assertEquals(u1.id().toString(), u6Body.get("invitedBy").asText());
+        UUID u6Id = UUID.fromString(u6Body.get("id").asText());
+
+        HttpResponse<String> secondResp = send("POST", refLink, null,
+                Map.of("login", "user7"));
+        JsonNode u7Body = expectJson(secondResp, 200);
+        assertEquals(u1.id().toString(), u7Body.get("invitedBy").asText());
+        UUID u7Id = UUID.fromString(u7Body.get("id").asText());
+
+        assertNotEquals(u6Id, u7Id);
+        assertNotEquals(u6Body.get("referralCode").asText(), u7Body.get("referralCode").asText());
 
         JsonNode u1Referrals = expectJson(sendAs(u1.id(), "GET", "/referrals", null), 200);
-        assertEquals(1, u1Referrals.get("totalCount").asInt());
-        assertEquals(1, u1Referrals.get("invited").size());
-        assertEquals("user6", u1Referrals.get("invited").get(0).get("login").asText());
-        UUID u6Id = UUID.fromString(u6Body.get("id").asText());
-        assertEquals(u6Id.toString(), u1Referrals.get("invited").get(0).get("id").asText());
+        assertEquals(2, u1Referrals.get("totalCount").asInt());
+        assertEquals(2, u1Referrals.get("invited").size());
+        Map<String, String> invitedLogins = new HashMap<>();
+        for (JsonNode invited : u1Referrals.get("invited")) {
+            invitedLogins.put(invited.get("id").asText(), invited.get("login").asText());
+        }
+        assertEquals("user6", invitedLogins.get(u6Id.toString()));
+        assertEquals("user7", invitedLogins.get(u7Id.toString()));
 
         assertTrue(getFriends(u1).isEmpty());
         assertTrue(expectJson(sendAs(u6Id, "GET", "/friends", null), 200).isEmpty());
+        assertTrue(expectJson(sendAs(u7Id, "GET", "/friends", null), 200).isEmpty());
 
     }
 

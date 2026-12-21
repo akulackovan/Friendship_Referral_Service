@@ -1,0 +1,626 @@
+openapi: 3.0.3
+info:
+  title: Сервис друзей и реферальных приглашений
+  description: |
+    Автономный бэкенд-сервис для регистрации пользователей по реферальным приглашениям
+    и управления дружескими связями.
+
+    ## Аутентификация
+    Для всех операций от имени пользователя передаётся заголовок `X-User-Id` с полным UUID
+    существующего пользователя. Отсутствующий, пустой, повторный или некорректный заголовок,
+    а также неизвестный ID дают `401`. Если пользователь найден, но действие ему запрещено,
+    сервис возвращает `403`.
+
+    Для `POST /register`, `POST /join` и `GET /health` заголовок не требуется.
+
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Локальный запуск (docker compose)
+tags:
+  - name: Health
+    description: Проверка работоспособности сервера
+  - name: Users
+    description: Регистрация, реферальные коды и приглашённые
+  - name: FriendRequests
+    description: Заявки в друзья
+  - name: Friends
+    description: Список друзей
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Проверка работы сервера
+      operationId: health
+      responses:
+        '200':
+          description: Сервер работает
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: UP
+  /register:
+    post:
+      tags:
+        - Users
+      summary: Регистрация без реферального кода
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              login: user6
+      responses:
+        '200':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+              example:
+                id: 6c5e2f1a-4b8d-4f0e-9b2a-1d3c5e7f9a11
+                login: user6
+                referralCode: A1B2C3D4
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /join:
+    post:
+      tags:
+        - Users
+      summary: Регистрация по реферальному коду или ссылке
+      description: |
+        Реферальный код передаётся в теле запроса (`code`) или в query-параметре `ref`.
+        Если указаны оба, они должны совпадать. Параметр `ref` нельзя повторять.
+        Код состоит из восьми заглавных латинских букв или цифр.
+      operationId: join
+      parameters:
+        - name: ref
+          in: query
+          required: false
+          description: Реферальный код из ссылки (альтернатива полю `code` в теле)
+          schema:
+            type: string
+            pattern: '^[A-Z0-9]{8}$'
+          example: DEMO0001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterByReferralCodeRequest'
+            examples:
+              bodyCode:
+                summary: Код в теле запроса
+                value:
+                  login: user6
+                  code: DEMO0001
+              linkCode:
+                summary: Код в ссылке
+                value:
+                  login: user6
+      responses:
+        '200':
+          description: Пользователь создан, реферальная связь зафиксирована
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+              example:
+                id: 6c5e2f1a-4b8d-4f0e-9b2a-1d3c5e7f9a11
+                login: user6
+                referralCode: A1B2C3D4
+                invitedBy: 00000000-0000-0000-0000-000000000001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /code:
+    get:
+      tags:
+        - Users
+      summary: Получить свой реферальный код
+      operationId: getReferralCode
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      responses:
+        '200':
+          description: Постоянный реферальный код текущего пользователя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralCodeResponse'
+              example:
+                referralCode: DEMO0001
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /referrals:
+    get:
+      tags:
+        - Users
+      summary: Список приглашённых
+      operationId: getReferrals
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      responses:
+        '200':
+          description: Приглашённые текущим пользователем
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralListResponse'
+              example:
+                invited:
+                  - id: 6c5e2f1a-4b8d-4f0e-9b2a-1d3c5e7f9a11
+                    login: user6
+                totalCount: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /friend-requests:
+    post:
+      tags:
+        - FriendRequests
+      summary: Отправить заявку в друзья
+      description: |
+        Создаёт заявку со статусом `pending`. Повторная заявка в том же направлении
+        при уже открытой заявке возвращает `200` с тем же ID заявки.
+      operationId: createFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendFriendRequest'
+            example:
+              receiverId: 00000000-0000-0000-0000-000000000003
+      responses:
+        '200':
+          description: Заявка создана (или возвращена существующая открытая заявка)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestResponse'
+              example:
+                id: 0b6d7f3a-1c2e-4a5b-8c9d-0e1f2a3b4c5d
+                senderId: 00000000-0000-0000-0000-000000000002
+                receiverId: 00000000-0000-0000-0000-000000000003
+                status: pending
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /friend-requests/incoming:
+    get:
+      tags:
+        - FriendRequests
+      summary: Входящие заявки (pending)
+      operationId: getIncomingFriendRequests
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      responses:
+        '200':
+          description: Входящие заявки, ожидающие решения
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestListResponse'
+              example:
+                requests:
+                  - id: 0b6d7f3a-1c2e-4a5b-8c9d-0e1f2a3b4c5d
+                    senderId: 00000000-0000-0000-0000-000000000002
+                    receiverId: 00000000-0000-0000-0000-000000000003
+                    status: pending
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /friend-requests/outgoing:
+    get:
+      tags:
+        - FriendRequests
+      summary: Исходящие заявки
+      operationId: getOutgoingFriendRequests
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      responses:
+        '200':
+          description: Отправленные пользователем заявки с получателями и статусами
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestListResponse'
+              example:
+                requests:
+                  - id: 0b6d7f3a-1c2e-4a5b-8c9d-0e1f2a3b4c5d
+                    senderId: 00000000-0000-0000-0000-000000000002
+                    receiverId: 00000000-0000-0000-0000-000000000003
+                    status: pending
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /friend-requests/{id}/accept:
+    post:
+      tags:
+        - FriendRequests
+      summary: Принять заявку
+      description: |
+        Доступно только получателю заявки. Статус меняется на `accepted`,
+        создаётся двусторонняя дружеская связь. Повторное принятие идемпотентно (`200`).
+      operationId: acceptFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+        - $ref: '#/components/parameters/FriendRequestIdPath'
+      responses:
+        '200':
+          description: Заявка принята
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestResponse'
+              example:
+                id: 0b6d7f3a-1c2e-4a5b-8c9d-0e1f2a3b4c5d
+                senderId: 00000000-0000-0000-0000-000000000002
+                receiverId: 00000000-0000-0000-0000-000000000003
+                status: accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /friend-requests/{id}/reject:
+    post:
+      tags:
+        - FriendRequests
+      summary: Отклонить заявку
+      description: |
+        Доступно только получателю заявки. Статус меняется на `rejected`,
+        дружеская связь не создаётся. Повторное отклонение идемпотентно (`200`).
+      operationId: rejectFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+        - $ref: '#/components/parameters/FriendRequestIdPath'
+      responses:
+        '200':
+          description: Заявка отклонена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestResponse'
+              example:
+                id: 0b6d7f3a-1c2e-4a5b-8c9d-0e1f2a3b4c5d
+                senderId: 00000000-0000-0000-0000-000000000002
+                receiverId: 00000000-0000-0000-0000-000000000003
+                status: rejected
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /friend-requests/{id}/cancel:
+    post:
+      tags:
+        - FriendRequests
+      summary: Отменить исходящую заявку
+      description: |
+        Доступно только отправителю заявки. Статус меняется на `cancelled`,
+        после отмены можно отправить новую заявку. Повторная отмена идемпотентна (`200`).
+      operationId: cancelFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+        - $ref: '#/components/parameters/FriendRequestIdPath'
+      responses:
+        '200':
+          description: Заявка отменена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequestResponse'
+              example:
+                id: 0b6d7f3a-1c2e-4a5b-8c9d-0e1f2a3b4c5d
+                senderId: 00000000-0000-0000-0000-000000000002
+                receiverId: 00000000-0000-0000-0000-000000000003
+                status: cancelled
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /friends:
+    get:
+      tags:
+        - Friends
+      summary: Список друзей
+      operationId: getFriends
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      responses:
+        '200':
+          description: ID и логины друзей текущего пользователя
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FriendInfo'
+              example:
+                - id: 00000000-0000-0000-0000-000000000003
+                  login: user3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /friends/{friendId}:
+    delete:
+      tags:
+        - Friends
+      summary: Удалить из друзей
+      description: |
+        Удаляет дружескую связь у обоих пользователей. Операция идемпотентна:
+        если связи нет, также возвращается `204 No Content`.
+      operationId: deleteFriend
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+        - $ref: '#/components/parameters/FriendIdPath'
+      responses:
+        '204':
+          description: Дружеская связь удалена (или отсутствовала)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  parameters:
+    UserIdHeader:
+      name: X-User-Id
+      in: header
+      required: true
+      description: Полный UUID текущего пользователя (формат 8-4-4-4-12)
+      schema:
+        type: string
+        format: uuid
+      example: 00000000-0000-0000-0000-000000000001
+    FriendRequestIdPath:
+      name: id
+      in: path
+      required: true
+      description: Полный UUID заявки в друзья
+      schema:
+        type: string
+        format: uuid
+      example: 0b6d7f3a-1c2e-4a5b-8c9d-0e1f2a3b4c5d
+    FriendIdPath:
+      name: friendId
+      in: path
+      required: true
+      description: Полный UUID друга
+      schema:
+        type: string
+        format: uuid
+      example: 00000000-0000-0000-0000-000000000003
+  responses:
+    BadRequest:
+      description: Некорректные входные данные запроса
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Login length must be between 3 and 50 characters
+    Unauthorized:
+      description: Отсутствует, некорректен или неизвестен X-User-Id
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Missing X-User-Id header
+    Forbidden:
+      description: Пользователь найден, но действие ему запрещено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: Only receiver can accept or reject friend request
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: User not found
+    Conflict:
+      description: Конфликт состояния (дубль логина, уже друзья, встречная или закрытая заявка)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: User already exists
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Описание ошибки
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - UP
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - login
+      properties:
+        login:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: '^[a-zA-Z0-9_.-]+$'
+          description: |
+            Логин. Пробелы по краям удаляются; длина 3–50 символов;
+            допустимы латинские буквы, цифры, точка, дефис и подчёркивание.
+    RegisterByReferralCodeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - login
+      properties:
+        login:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: '^[a-zA-Z0-9_.-]+$'
+          description: |
+            Логин. Пробелы по краям удаляются; длина 3–50 символов;
+            допустимы латинские буквы, цифры, точка, дефис и подчёркивание.
+        code:
+          type: string
+          pattern: '^[A-Z0-9]{8}$'
+          description: |
+            Реферальный код из восьми заглавных латинских букв или цифр.
+            Обязателен, если не передан query-параметр `ref`; при наличии обоих значения должны совпадать.
+    RegisterResponse:
+      type: object
+      required:
+        - id
+        - login
+        - referralCode
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: ID созданного пользователя
+        login:
+          type: string
+          description: Логин созданного пользователя
+        referralCode:
+          type: string
+          pattern: '^[A-Z0-9]{8}$'
+          description: Персональный реферальный код созданного пользователя
+        invitedBy:
+          type: string
+          format: uuid
+          description: ID пригласившего пользователя (присутствует только при регистрации по коду)
+    ReferralCodeResponse:
+      type: object
+      required:
+        - referralCode
+      properties:
+        referralCode:
+          type: string
+          pattern: '^[A-Z0-9]{8}$'
+          description: Постоянный реферальный код пользователя
+    InvitedUser:
+      type: object
+      required:
+        - id
+        - login
+      properties:
+        id:
+          type: string
+          format: uuid
+        login:
+          type: string
+    ReferralListResponse:
+      type: object
+      required:
+        - invited
+        - totalCount
+      properties:
+        invited:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitedUser'
+        totalCount:
+          type: integer
+          description: Общее количество приглашённых
+    SendFriendRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - receiverId
+      properties:
+        receiverId:
+          type: string
+          format: uuid
+          description: Полный UUID получателя заявки (строка в формате 8-4-4-4-12)
+    FriendRequestStatus:
+      type: string
+      enum:
+        - pending
+        - accepted
+        - rejected
+        - cancelled
+    FriendRequestResponse:
+      type: object
+      required:
+        - id
+        - senderId
+        - receiverId
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        senderId:
+          type: string
+          format: uuid
+        receiverId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/FriendRequestStatus'
+    FriendRequestListResponse:
+      type: object
+      required:
+        - requests
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/FriendRequestResponse'
+    FriendInfo:
+      type: object
+      required:
+        - id
+        - login
+      properties:
+        id:
+          type: string
+          format: uuid
+        login:
+          type: string
