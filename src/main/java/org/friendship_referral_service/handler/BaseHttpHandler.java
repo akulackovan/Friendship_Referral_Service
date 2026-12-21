@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.friendship_referral_service.util.UuidUtils.isValidUuid;
+
 @Slf4j
 @RequiredArgsConstructor
 public abstract class BaseHttpHandler implements HttpHandler {
@@ -117,16 +119,10 @@ public abstract class BaseHttpHandler implements HttpHandler {
             throw new UnauthorizedException("Missing X-User-Id header");
         }
 
-        UUID userId;
-        try {
-            userId = UUID.fromString(header);
-        } catch (IllegalArgumentException e) {
+        if (!isValidUuid(header)) {
             throw new UnauthorizedException("Invalid X-User-Id format");
         }
-        // UUID.fromString также принимает сокращённые значения вроде 0-0-0-0-1.
-        if (!userId.toString().equalsIgnoreCase(header)) {
-            throw new UnauthorizedException("Invalid X-User-Id format");
-        }
+        UUID userId = UUID.fromString(header);
         if (userDao.findById(userId).isEmpty()) {
             throw new UnauthorizedException("User not found for X-User-Id");
         }

@@ -23,21 +23,34 @@ class UserAuthenticationTest extends FriendsApiTestBase {
         expectError(send("GET", "/referrals", header, null), 401);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "00000000-0000-0000-0000-000000abcdef",
+            "00000000-0000-0000-0000-000000ABCDEF",
+            "00000000-0000-0000-0000-000000AbCdEf"
+    })
+    @DisplayName("Полный UUID принимается в нижнем, верхнем и смешанном регистре")
+    void code_fullUuid_returnsReferralCode(String header) throws Exception {
+        insertUserWithKnownId();
+
+        var response = expectJson(send("GET", "/code", header, null), 200);
+        assertEquals("DEMO0010", response.get("referralCode").asText());
+    }
+
     @Test
-    @DisplayName("Полный UUID принимается в обоих регистрах, сокращённый UUID отклоняется")
-    void code_requiresFullUuid() throws Exception {
-        String id = "00000000-0000-0000-0000-00000000000a";
+    @DisplayName("Сокращённый UUID существующего пользователя отклоняется")
+    void code_shortUuid_returns401() throws Exception {
+        insertUserWithKnownId();
+
+        expectError(send("GET", "/code", "0-0-0-0-abcdef", null), 401);
+    }
+
+    private void insertUserWithKnownId() {
         userDao.insert(UserEntity.builder()
-                .id(UUID.fromString(id))
+                .id(UUID.fromString("00000000-0000-0000-0000-000000abcdef"))
                 .login("user10")
                 .referralCode("DEMO0010")
                 .build());
-
-        for (String header : List.of(id, id.toUpperCase())) {
-            var response = expectJson(send("GET", "/code", header, null), 200);
-            assertEquals("DEMO0010", response.get("referralCode").asText());
-        }
-        expectError(send("GET", "/code", "0-0-0-0-a", null), 401);
     }
 
     @Test
