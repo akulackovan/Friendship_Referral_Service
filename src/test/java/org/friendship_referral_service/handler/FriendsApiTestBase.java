@@ -192,9 +192,14 @@ public abstract class FriendsApiTestBase {
 
     protected HttpResponse<String> send(String method, String path, String rawUserId, Object body)
             throws IOException, InterruptedException {
+        return sendWithUserIds(method, path, rawUserId == null ? List.of() : List.of(rawUserId), body);
+    }
+
+    protected HttpResponse<String> sendWithUserIds(String method, String path, List<String> userIds, Object body)
+            throws IOException, InterruptedException {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path));
-        if (rawUserId != null) {
-            builder.header("X-User-Id", rawUserId);
+        for (String userId : userIds) {
+            builder.header("X-User-Id", userId);
         }
         if (body != null) {
             builder.header("Content-Type", "application/json");
