@@ -54,12 +54,13 @@ public class FriendRequestHandler extends BaseHttpHandler {
     private void handleCreateFriendRequest(HttpExchange exchange) throws IOException {
         UUID currentUserId = requireAuthenticatedUser(exchange);
         SendFriendRequest requestBody = readBody(exchange, SendFriendRequest.class);
-        if (requestBody == null || requestBody.receiverId() == null) {
+        if (requestBody.receiverId() == null || requestBody.receiverId().isBlank()) {
             throw new BadRequestException("receiverId is required");
         }
 
+        UUID receiverId = parseRequestId(requestBody.receiverId());
         FriendshipRequestEntity friendRequest =
-                friendRequestService.createFriendRequest(currentUserId, requestBody.receiverId());
+                friendRequestService.createFriendRequest(currentUserId, receiverId);
         sendJson(exchange, 200, FriendRequestResponse.of(friendRequest));
     }
 

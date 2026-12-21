@@ -1,8 +1,14 @@
 package org.friendship_referral_service.handler;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.cfg.CoercionAction;
+import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import com.fasterxml.jackson.databind.type.LogicalType;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -35,7 +41,16 @@ public abstract class BaseHttpHandler implements HttpHandler {
 
     protected static final ObjectMapper MAPPER = new ObjectMapper()
             .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+
+    static {
+        MAPPER.coercionConfigFor(LogicalType.Textual)
+                .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+                .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail);
+    }
 
     private final UserDao userDao;
 
@@ -79,7 +94,16 @@ public abstract class BaseHttpHandler implements HttpHandler {
                 throw new BadRequestException("Request body is empty");
             }
             try {
-                return MAPPER.readValue(bytes, clazz);
+                T body = MAPPER.readValue(bytes, clazz);
+                if (body == null) {
+                    throw new BadRequestException("Request body must be a JSON object");
+                }
+                return body;
+            } catch (MismatchedInputException e) {
+                if (!e.getPath().isEmpty() && e.getTargetType() == String.class) {
+                    throw new BadRequestException(e.getPath().get(0).getFieldName() + " must be a string");
+                }
+                throw new BadRequestException("Expected one JSON object with the documented fields");
             } catch (JsonProcessingException e) {
                 log.warn("Invalid JSON: {}", e.getOriginalMessage());
                 throw new BadRequestException("Invalid JSON format");
@@ -127,20 +151,6 @@ public abstract class BaseHttpHandler implements HttpHandler {
             throw new UnauthorizedException("User not found for X-User-Id");
         }
         return userId;
-    }
-
-    protected String extractQueryParam(HttpExchange exchange, String key) {
-        String query = exchange.getRequestURI().getQuery();
-        if (query == null || query.isBlank()) {
-            return null;
-        }
-        for (String param : query.split("&")) {
-            String[] pair = param.split("=", 2);
-            if (pair.length == 2 && pair[0].equals(key)) {
-                return pair[1];
-            }
-        }
-        return null;
     }
 
 }
