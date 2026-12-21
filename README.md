@@ -9,7 +9,7 @@
 * Вартик Дмитрий - реализация заявок в друзья
 * Цылев Артем - реализация получения и удаления друзей
 * Монич Никита - проверка заголовка X-User-Id, валидация данных запросов, интеграционные тесты
-* Ланда Павел
+* Ланда Павел - доработка теста на регистрацию по реферальной ссылке, добавление OpenAPI спецификации
 
 
 [Распределение](https://docs.google.com/spreadsheets/d/1gtHK4xr47vY9gaSS17x1s2NeU_doWjehoUlSawM6bQ4/edit?usp=sharing)
@@ -64,6 +64,31 @@ mvn clean test
 
 ```
 docker compose down -v && docker compose up --build -d
+```
+
+### Запуск Swagger UI
+
+Спецификация OpenAPI для всех эндпойнтов лежит в `docs/openapi.yaml`. Чтобы посмотреть её в Swagger UI, запустите контейнер (порт 8080 занят сервисом, поэтому наружу используется 8081):
+
+```
+docker run -d --name swagger-ui -p 8081:8080 -e SWAGGER_JSON=/spec/openapi.yaml -v "%CD%\docs:/spec:ro" swaggerapi/swagger-ui
+```
+
+Команда выполняется из корня проекта: `%CD%\docs` монтирует папку `docs` со спецификацией в контейнер только для чтения. В PowerShell вместо `%CD%\docs` используйте `${PWD}\docs`.
+
+Откройте в браузере:
+
+```
+http://localhost:8081
+```
+
+Все эндпойнты сгруппированы по тегам: Health, Users, FriendRequests, Friends. Изменения `docs/openapi.yaml` подхватываются после обновления страницы, перезапуск контейнера не нужен.
+
+Остановка и удаление контейнера:
+
+```
+docker stop swagger-ui
+docker rm swagger-ui
 ```
 
 
